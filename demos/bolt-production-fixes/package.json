@@ -1,0 +1,21 @@
+{
+  "name": "bolt-production-fixes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reproduces three of the six Bolt.new production failures (env leakage, auth boundary, unconstrained data model) and proves each fix with tests.",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

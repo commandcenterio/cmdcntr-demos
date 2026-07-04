@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: test (main) / ${{ matrix.demo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: [ai-auth-boundary, bolt-production-fixes, vibe-to-production]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm --filter ${{ matrix.demo }} typecheck
+      - name: Test (must pass)
+        run: pnpm --filter ${{ matrix.demo }} test
+
+  bug-branches-fail:
+    name: bug branch fails / ${{ matrix.demo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: [ai-auth-boundary, bolt-production-fixes, vibe-to-production]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bug/${{ matrix.demo }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Assert the bug branch suite fails
+        run: |
+          if pnpm --filter ${{ matrix.demo }} test; then
+            echo "::error::Expected bug/${{ matrix.demo }} to fail, but its tests passed. The bug is no longer reproduced."
+            exit 1
+          else
+            echo "bug/${{ matrix.demo }} correctly fails: the bug is real and the fix on main is what closes it."
+          fi

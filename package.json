@@ -1,0 +1,23 @@
+{
+  "name": "cmdcntr-demos",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runnable proof for the Command Center blog. Each demo reproduces a real bug from a fix article and proves the fix with passing tests.",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "demos/*"
+  ],
+  "pnpm": {
+    "onlyBuiltDependencies": ["better-sqlite3"]
+  },
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "test:ai-auth-boundary": "pnpm --filter ai-auth-boundary test",
+    "test:bolt-production-fixes": "pnpm --filter bolt-production-fixes test",
+    "test:vibe-to-production": "pnpm --filter vibe-to-production test"
+  },
+  "license": "MIT"
+}
