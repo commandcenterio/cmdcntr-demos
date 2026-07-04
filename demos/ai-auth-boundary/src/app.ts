@@ -1,45 +1,33 @@
 /**
- * The FIXED handler (main branch).
+ * The BUG handler (bug/ai-auth-boundary branch).
  *
- * Every endpoint that returns user data does three things, in order:
- *   1. Identity: who is asking, verified server-side (requireUser).
- *   2. Ownership: the query itself is scoped to that user. We never fetch a
- *      record and then decide whether to return it.
- *   3. Fail closed: a missing row is a 404. We do not leak existence.
+ * This is what the AI tool generates when you ask it to "add authentication."
+ * It builds the login screen and the protected UI, but the endpoint behind the
+ * dashboard has no boundary of its own:
+ *   - GET /api/orders answers anyone, and returns every user's orders.
+ *   - GET /api/orders/:id looks up by id alone, so any caller can read any
+ *     order by changing the id (an IDOR).
  *
- * Compare against the `bug/ai-auth-boundary` branch, where this file skips all
- * three and the same test suite fails.
+ * The fix lives on `main`. The test suite in test/ is identical on both
+ * branches; here it fails for the real reason.
  */
 
-import { orders, sessions } from './store'
-import { requireUser, UnauthorizedError, type ApiRequest, type ApiResponse } from './http'
+import { orders } from './store'
+import type { ApiRequest, ApiResponse } from './http'
 
 export function handle(req: ApiRequest): ApiResponse {
-  try {
-    // GET /api/orders: list, scoped to the caller.
-    if (req.method === 'GET' && req.path === '/api/orders') {
-      const userId = requireUser(req, sessions)
-      const mine = orders.filter((o) => o.userId === userId)
-      return { status: 200, body: mine }
-    }
-
-    // GET /api/orders/:id: detail, ownership enforced inside the lookup.
-    const detail = req.path.match(/^\/api\/orders\/([^/]+)$/)
-    if (req.method === 'GET' && detail) {
-      const userId = requireUser(req, sessions)
-      const id = detail[1]
-      // Ownership is part of the query, not an afterthought.
-      const order = orders.find((o) => o.id === id && o.userId === userId)
-      // Fail closed: no owned row means not found. Do not leak that it exists.
-      if (!order) return { status: 404, body: { error: 'Not found' } }
-      return { status: 200, body: order }
-    }
-
-    return { status: 404, body: { error: 'Not found' } }
-  } catch (err) {
-    if (err instanceof UnauthorizedError) {
-      return { status: 401, body: { error: 'Unauthorized' } }
-    }
-    throw err
+  // GET /api/orders: as generated, no auth, returns everyone's orders.
+  if (req.method === 'GET' && req.path === '/api/orders') {
+    return { status: 200, body: orders }
   }
+
+  // GET /api/orders/:id: as generated, looks up by id only (IDOR).
+  const detail = req.path.match(/^\/api\/orders\/([^/]+)$/)
+  if (req.method === 'GET' && detail) {
+    const order = orders.find((o) => o.id === detail[1])
+    if (!order) return { status: 404, body: { error: 'Not found' } }
+    return { status: 200, body: order }
+  }
+
+  return { status: 404, body: { error: 'Not found' } }
 }
