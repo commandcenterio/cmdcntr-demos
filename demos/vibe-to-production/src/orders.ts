@@ -1,13 +1,12 @@
 /**
  * Migration playbook, step 2: pin the data model.
  *
- * FIXED (main): the order model is extracted and validated at the boundary.
- * A malformed order is rejected on the way in, so the revenue report can trust
- * every row it sums.
+ * BUG (bug/vibe-to-production): the vibe-coded store. It trusts the client and
+ * pushes whatever arrives, with no model and no validation. A null or negative
+ * total slips straight in, and the revenue report is silently wrong.
  *
- * On `bug/vibe-to-production` the store is the vibe-coded version: it trusts
- * the client and pushes whatever arrives, so a null or negative total slips in
- * and the revenue report is silently wrong.
+ * The fix on `main` extracts a validated model so bad data is rejected at the
+ * boundary and the report can trust every row.
  */
 
 export interface Order {
@@ -16,7 +15,6 @@ export interface Order {
   total: number
 }
 
-/** What the client sends. total is untrusted until we validate it. */
 export interface OrderInput {
   id: string
   userId: string
@@ -32,15 +30,9 @@ export interface OrderStore {
 export function createOrderStore(): OrderStore {
   const orders: Order[] = []
   return {
+    // Trusts the client: stores whatever arrives.
     addOrder(input) {
-      // Pin the model: reject anything the report cannot survive.
-      if (!input.id) throw new Error('order.id is required')
-      if (!input.userId) throw new Error('order.userId is required')
-      if (typeof input.total !== 'number' || Number.isNaN(input.total)) {
-        throw new Error('order.total must be a number')
-      }
-      if (input.total < 0) throw new Error('order.total must be >= 0')
-      const order: Order = { id: input.id, userId: input.userId, total: input.total }
+      const order = input as Order
       orders.push(order)
       return order
     },
