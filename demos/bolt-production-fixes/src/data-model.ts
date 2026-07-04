@@ -1,13 +1,12 @@
 /**
  * Bolt problem 3: a data model with no constraints.
  *
- * FIXED (main): the schema writes the invariants down and the database
- * enforces them. A foreign key, NOT NULL, and CHECK constraints reject bad
- * rows at the point of insert.
+ * BUG (bug/bolt-production-fixes): the generated schema makes everything
+ * optional and enforces nothing. No foreign key, no NOT NULL, no CHECK. Every
+ * bad row is accepted, so the corruption lands in production, not in a test.
  *
- * On `bug/bolt-production-fixes` the schema makes everything optional and
- * enforces nothing, so every bad row is accepted and the corruption lands in
- * production instead of the test suite.
+ * The fix on `main` writes the invariants into the schema and lets the
+ * database reject bad rows at insert time.
  */
 
 import Database from 'better-sqlite3'
@@ -19,26 +18,21 @@ export interface OrderInput {
   status: string
 }
 
-/** Build an in-memory orders database with the constraints a real app needs. */
+/** Build an in-memory orders database the way Bolt tends to generate it. */
 export function createOrdersDb(): Database.Database {
   const db = new Database(':memory:')
-  db.pragma('foreign_keys = ON')
   db.exec(`
-    CREATE TABLE users (
-      id TEXT PRIMARY KEY
-    );
     CREATE TABLE orders (
       id      TEXT PRIMARY KEY,
-      user_id TEXT    NOT NULL REFERENCES users(id),
-      total   INTEGER NOT NULL CHECK (total >= 0),
-      status  TEXT    NOT NULL CHECK (status IN ('pending','paid','shipped','cancelled'))
+      user_id TEXT,
+      total   INTEGER,
+      status  TEXT
     );
   `)
-  db.prepare('INSERT INTO users (id) VALUES (?)').run('user_alice')
   return db
 }
 
-/** Insert an order. Throws if the row violates a constraint. */
+/** Insert an order. With no constraints, nothing here can throw on bad data. */
 export function insertOrder(db: Database.Database, o: OrderInput): void {
   db.prepare('INSERT INTO orders (id, user_id, total, status) VALUES (?, ?, ?, ?)').run(
     o.id,
